@@ -1,5 +1,5 @@
 import { data } from "./data.js";
-import { transparent, frameMillis, ghostOpacity, blank, base64, readArt, writeArt, defaultSize, resized, references, frameCanvas, socketBounds, gifBytes, markers, pixelColor, setPixel, floodFill, lassoCells, pickUp, stamp, smokeSettings, effectSettings } from "./pixel.js";
+import { transparent, frameMillis, ghostOpacity, blank, base64, readArt, writeArt, defaultSize, resized, references, frameCanvas, socketBounds, gifBytes, markers, pixelColor, setPixel, floodFill, migrateTowerSprites, lassoCells, pickUp, stamp, smokeSettings, effectSettings } from "./pixel.js";
 import { styles, drawEffect } from "./effects.js";
 import { makeScene, drawScene, fireScene } from "./preview.js";
 
@@ -32,7 +32,8 @@ const collection = () => rig === "enemy" ? catalog.enemies : catalog.templates;
 const template = () => catalog && collection()[templateId];
 const part = () => rig === "enemy" ? template() : catalog?.parts[template()?.slots?.[slot]];
 const target = () => rig === "enemy" ? template()?.frame : template()?.target;
-const isWeapon = () => rig === "enemy" || slot === "weapon";
+const isWeapon = () => rig === "enemy" || rig === "tower" || slot === "weapon";
+const isSingleSprite = () => rig === "building" || rig === "tower";
 const isDirty = () => revision !== savedRevision;
 window.mechAssHasUnsavedChanges = () => isDirty() || saving;
 
@@ -91,8 +92,12 @@ function loadProject(result) {
     hide("workspace", false);
     hide("no-project", true);
     get("save").disabled = true;
+    const migrations = migrateTowerSprites(catalog, id);
     selectRig("heavy");
-    status("Catalog ready");
+    if (migrations) {
+        change();
+        status("Tower sprites combined. Save changes to use them in the game.");
+    } else status("Catalog ready");
 }
 
 function selectRig(key) {
@@ -111,25 +116,26 @@ function selectTemplate(key) {
     const asset = template();
     const enemy = rig === "enemy";
     const building = rig === "building";
-    const assetType = enemy ? "Enemy" : building ? "Building" : "Assembly";
+    const singleSprite = isSingleSprite();
+    const assetType = enemy ? "Enemy" : building ? "Building" : rig === "tower" ? "Tower" : "Assembly";
     refreshTemplateNames();
     get("asset-label").textContent = assetType;
-    get("new-template").title = "Create " + (building ? "a building" : "an " + assetType.toLowerCase());
+    get("new-template").title = "Create " + (singleSprite ? "a " : "an ") + assetType.toLowerCase();
     get("template-name").setAttribute("aria-label", assetType + " name");
     get("template-name").value = asset?.name ?? "";
     get("template-name").disabled = !asset;
     get("enabled").checked = asset?.enabled === true;
     get("enabled").disabled = !asset;
     hide("enabled-row", rig === "heavy" || rig === "light");
-    get("stats-heading").textContent = enemy ? "Enemy stats" : "Part stats";
+    get("stats-heading").textContent = enemy ? "Enemy stats" : rig === "tower" ? "Tower stats" : "Part stats";
     get("new-part").disabled = !asset;
-    get("new-part").textContent = building ? "New Sprite" : "New";
-    get("part-label").textContent = building ? "Building Sprite" : "Part";
+    get("new-part").textContent = singleSprite ? "New Sprite" : "New";
+    get("part-label").textContent = singleSprite ? assetType + " Sprite" : "Part";
     get("part").disabled = !asset;
     hide("part-controls", enemy);
-    hide("slot-section", enemy || building || !asset);
-    hide("assembly-tab", enemy || building);
-    if (enemy || building) tab = "pixels";
+    hide("slot-section", enemy || singleSprite || !asset);
+    hide("assembly-tab", enemy || singleSprite);
+    if (enemy || singleSprite) tab = "pixels";
     const entries = enemy ? [["light","Light"], ["heavy","Heavy"]] : rig === "tower" ? data.towerTargets.map(key => [key, pretty(key)]) :
         Object.entries(data.buildings).map(([key, definition]) => [key, definition.name]);
     hide("target-row", !asset || (!enemy && rig !== "tower" && rig !== "building"));
@@ -141,14 +147,14 @@ function selectTemplate(key) {
 
 function refreshTemplateNames() {
     const matches = assetsForRig();
-    const kind = rig === "enemy" ? "enemy" : rig === "building" ? "building" : "assembly";
-    const empty = { enemy: "No enemies", building: "No buildings", assembly: "No assemblies" };
+    const kind = rig === "enemy" ? "enemy" : isSingleSprite() ? rig : "assembly";
+    const empty = { enemy: "No enemies", building: "No buildings", tower: "No towers", assembly: "No assemblies" };
     options(get("template"), matches.length ? matches.map(([key, value]) => [key, value.name || ("Untitled " + kind)]) : [["", empty[kind]]], templateId ?? "");
     get("template").disabled = !matches.length;
 }
 
 function refreshPartNames() {
-    const building = rig === "building";
+    const building = isSingleSprite();
     const matches = Object.entries(catalog.parts).filter(([, value]) => compatible(value));
     options(get("part"), [["", building ? "No Sprite" : "Empty socket"],
         ...matches.map(([key, value]) => [key, value.name || (building ? "Untitled sprite" : "Untitled part")])],
@@ -167,7 +173,7 @@ function selectSocket(socket) {
     get("show-reference").checked = false;
     const currentPart = part();
     const [width, height] = defaultSize(rig, target(), slot);
-    const canDraw = currentPart || (rig === "building" && template());
+    const canDraw = currentPart || (isSingleSprite() && template());
     art = canDraw ? (readArt(currentPart?.pixel_art) ?? { width, height,
         frames: [blank(width,height), blank(width,height)],
         action_frames: [blank(width,height), blank(width,height)], action_overrides: [{}, {}] }) : null;
@@ -180,9 +186,9 @@ function selectSocket(socket) {
 }
 
 function updateHeading() {
-    const building = rig === "building";
-    get("context").textContent = rig === "enemy" ? "Enemies" : building ? "Buildings" : rigNames[rig] + " / " + pretty(slot);
-    get("current-heading").textContent = (building ? part()?.name || template()?.name : part()?.name) ||
+    const singleSprite = isSingleSprite();
+    get("context").textContent = rig === "enemy" ? "Enemies" : singleSprite ? rigNames[rig] + "s" : rigNames[rig] + " / " + pretty(slot);
+    get("current-heading").textContent = (singleSprite ? part()?.name || template()?.name : part()?.name) ||
         (part() ? "Untitled part" : "Artwork");
 }
 
@@ -192,8 +198,8 @@ function setTab(mode) {
     get("pixels-tab").setAttribute("aria-pressed", mode === "pixels");
     get("assembly-tab").setAttribute("aria-pressed", mode === "assembly");
     hide("no-part", mode !== "pixels" || !!art);
-    get("empty-label").textContent = !template() ? (rig === "enemy" ? "No enemies yet." : rig === "building" ? "No buildings yet." : "No assemblies yet.") : "This socket is empty.";
-    get("create-empty").textContent = !template() ? (rig === "enemy" ? "Create enemy" : rig === "building" ? "Create building" : "Create assembly") : "Create part";
+    get("empty-label").textContent = !template() ? (rig === "enemy" ? "No enemies yet." : rig === "building" ? "No buildings yet." : rig === "tower" ? "No towers yet." : "No assemblies yet.") : "This socket is empty.";
+    get("create-empty").textContent = !template() ? (rig === "enemy" ? "Create enemy" : rig === "building" ? "Create building" : rig === "tower" ? "Create tower" : "Create assembly") : "Create part";
     hide("pixel-pane", mode !== "pixels" || !art);
     hide("assembly-pane", mode !== "assembly" || !template());
     if (mode === "assembly") { resetSelection(); drawAssembly(); }
@@ -211,7 +217,7 @@ function fillInspector(current) {
     if (rig === "building") return;
     const defaults = initialPart(slot);
     current.elite ??= defaults.elite;
-    current.weapon ??= defaults.weapon;
+    current.weapon ??= rig === "tower" ? defaultTowerWeapon() : defaults.weapon;
     fieldSet("base-fields", current, false);
     fieldSet("elite-fields", current.elite, true);
     get("elite").checked = current.elite.enabled === true;
@@ -302,7 +308,7 @@ function drawWeaponPreview(now) {
 }
 
 function previewAssemblyAvailable() {
-    return rig === "heavy" || rig === "light" || rig === "tower";
+    return rig === "heavy" || rig === "light";
 }
 
 function preparePreview() {
@@ -322,7 +328,7 @@ function preparePreview() {
         weapon = isWeapon() ? part()?.weapon : null;
     }
     previewScene = makeScene(layers, weapon);
-    get("asset-preview-title").textContent = (assembly || rig === "building" ? template()?.name : part()?.name) || "Asset preview";
+    get("asset-preview-title").textContent = (assembly || isSingleSprite() ? template()?.name : part()?.name) || "Asset preview";
     get("preview-auto").disabled = !previewScene.canFire;
     get("preview-fire").disabled = !previewScene.canFire;
     hide("preview-anchors-row", !previewScene.hasAnchors);
@@ -341,10 +347,25 @@ function openPreview() {
     get("asset-preview").showModal();
 }
 
+function defaultTowerWeapon() {
+    const [damage, color, type, effect] = {
+        bolt: [10,"#b7e9eb","Ballistic","Tracer"],
+        fire: [21,"#ff9a51","Ballistic","Scatter"],
+        piercer: [15,"#a6b0fa","Laser","Beam"],
+        mortar: [17,"#e0c58e","Ballistic","Explosive"],
+        missile: [16,"#b4dbf8","Ballistic","Explosive"],
+    }[target()] ?? [10,"#b7e9eb","Ballistic","Tracer"];
+    return { ...initialPart("sprite").weapon, damage, color, type, effect };
+}
+
 function attachNewPart() {
     const key = id();
     const definition = initialPart(slot);
-    if (rig === "building") definition.name = template().name.trim() || "New sprite";
+    if (isSingleSprite()) definition.name = template().name.trim() || "New sprite";
+    if (rig === "tower") {
+        const weapon = part()?.weapon ?? catalog.parts[template().slots.weapon]?.weapon;
+        definition.weapon = weapon ? clone(weapon) : defaultTowerWeapon();
+    }
     catalog.parts[key] = definition;
     template().slots[slot] = key;
     return definition;
@@ -383,7 +404,7 @@ function remember() {
 }
 
 function commitArt() {
-    const newSprite = rig === "building" && !part();
+    const newSprite = isSingleSprite() && !part();
     const currentPart = newSprite ? attachNewPart() : part();
     const wasBlank = !currentPart.pixel_art;
     currentPart.pixel_art = writeArt(art);
@@ -879,6 +900,7 @@ on("target","change",e => { template()[rig === "enemy" ? "frame" : "target"] = e
 on("enabled","change",e => { template().enabled = e.target.checked; change(); });
 on("part","change",e => {
     if (e.target.value) template().slots[slot] = e.target.value;
+    else if (rig === "tower") template().slots[slot] = "";
     else delete template().slots[slot];
     change();
     selectSocket(slot);
@@ -887,7 +909,7 @@ on("new-part","click",addPart);
 on("create-empty","click",() => template() ? addPart() : addTemplate());
 on("part-name","input",e => {
     part().name = e.target.value;
-    get("part").selectedOptions[0].textContent = e.target.value || (rig === "building" ? "Untitled sprite" : "Untitled part");
+    get("part").selectedOptions[0].textContent = e.target.value || (isSingleSprite() ? "Untitled sprite" : "Untitled part");
     paintSocketList();
     updateHeading();
     change();

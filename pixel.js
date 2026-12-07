@@ -108,8 +108,77 @@ export function writeArt({ width, height, frames, action_frames, action_settings
     return encoded;
 }
 
+const towerSpriteBounds = [-10,-48,24,53];
+const towerLayers = ["base", "tower", "weapon"];
+
+export function flattenTower(layers) {
+    const [left, top, width, height] = towerSpriteBounds;
+    const prepared = layers.map(layer => ({ ...layer, tracks: markerTracks(layer.art, true) }));
+    const count = Math.max(...layers.map(({art}) => art.frames.length));
+    const frames = [], action_frames = [], action_overrides = [];
+    for (let frameIndex = 0; frameIndex < count; ++frameIndex) {
+        const color = blank(width, height), actions = blank(width, height), overrides = {};
+        for (const { slot, art, tracks } of prepared) {
+            const [x,y,w,h] = data.rigs.tower[slot];
+            const index = frameIndex % art.frames.length;
+            const source = art.frames[index];
+            for (let row = 0; row < h; ++row) for (let column = 0; column < w; ++column) {
+                const px = Math.floor((column + .5) * art.width / w);
+                const py = Math.floor((row + .5) * art.height / h);
+                const pixel = source[py * art.width + px];
+                if (pixel !== transparent) color[(row + y - top) * width + column + x - left] = pixel;
+            }
+            for (const [effect, track] of Object.entries(tracks)) {
+                for (const [u,v,style] of track[index]) {
+                    const px = x + Math.floor(u * w) - left;
+                    const py = y + Math.floor(v * h) - top;
+                    let at = py * width + px;
+                    if (actions[at] !== transparent) {
+                        let distance = Infinity;
+                        at = -1;
+                        for (let cell = 0; cell < actions.length; ++cell) {
+                            if (actions[cell] !== transparent) continue;
+                            const candidate = Math.abs(cell % width - px) + Math.abs(Math.floor(cell / width) - py);
+                            if (candidate < distance) {
+                                at = cell;
+                                distance = candidate;
+                            }
+                        }
+                    }
+                    if (at === -1) continue;
+                    actions[at] = Number(effect);
+                    if (style) overrides[at] = style;
+                }
+            }
+        }
+        frames.push(color);
+        action_frames.push(actions);
+        action_overrides.push(overrides);
+    }
+    return { width, height, frames, action_frames, action_overrides };
+}
+
+export function migrateTowerSprites(catalog, newId) {
+    let count = 0;
+    for (const template of Object.values(catalog.templates)) {
+        if (template.rig !== "tower" || !template.slots || Object.hasOwn(template.slots, "sprite")) continue;
+        const layers = towerLayers.map(slot => ({
+            slot, art: readArt(catalog.parts[template.slots[slot]]?.pixel_art),
+        })).filter(layer => layer.art);
+        if (!layers.length) continue;
+        const key = newId();
+        const legacyWeapon = catalog.parts[template.slots.weapon];
+        catalog.parts[key] = { ...legacyWeapon, name: template.name || "Tower sprite", slot: "sprite",
+            pixel_art: writeArt(flattenTower(layers)) };
+        template.slots.sprite = key;
+        ++count;
+    }
+    return count;
+}
+
 export function socketBounds(rig, target) {
     if (rig === "enemy") return { enemy: target === "heavy" ? [0,0,13,10] : [0,0,12,10] };
+    if (rig === "tower") return { sprite: towerSpriteBounds };
     if (rig !== "building") return data.rigs[rig];
     const [w, h] = (data.buildings[target] ?? data.buildings.market).size;
     return { building: [-w / 2, -h / 2, w, h] };
@@ -237,6 +306,15 @@ export function stamp(frame, width, height, patch, [left, top], actions, overrid
 }
 
 export function references(rig, target, slot, width, height) {
+    if (rig === "tower" && slot === "sprite") {
+        const layers = towerLayers.map(key => {
+            const [, , w, h] = data.rigs.tower[key];
+            const frames = references(rig, target, key, w, h);
+            return { slot: key, art: { width: w, height: h, frames, action_frames: frames.map(() => blank(w,h)) } };
+        });
+        const composite = flattenTower(layers);
+        return composite.frames.map(frame => resized(frame, composite.width, composite.height, width, height));
+    }
     if (rig === "enemy") {
         const layers = Object.values(data.mechs[target] ?? data.mechs.light).map(readArt);
         const { width: w, height: h } = layers[0];
