@@ -68,16 +68,25 @@ function chooseFile() {
     });
 }
 
+export function localCatalogRequest(action, payload) {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        const saving = action === "save";
+        xhr.open(saving ? "PUT" : "GET", localOrigin + "/api/catalog");
+        xhr.responseType = "json";
+        xhr.timeout = 8000;
+        if (saving) xhr.setRequestHeader("Content-Type", "application/json");
+        xhr.onload = () => {
+            if (xhr.status === 200 && xhr.response) resolve(xhr.response);
+            else reject(new Error(xhr.response?.error || "The local connector returned an invalid response."));
+        };
+        xhr.onerror = xhr.ontimeout = () => reject(new Error("Could not reach the local MechAss connector."));
+        xhr.send(saving ? JSON.stringify(payload) : null);
+    });
+}
+
 async function localRequest(action, payload) {
-    if (isLocal) {
-        const response = await fetch("./api/catalog", action === "save" ? {
-            method: "PUT", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-        } : { cache: "no-store" });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error);
-        return result;
-    }
+    if (isLocal) return localCatalogRequest(action, payload);
     if (!projectWindow || projectWindow.closed) throw new Error("Reconnect the local game or download the catalog to keep your edits.");
     return new Promise((resolve, reject) => {
         const id = ++nextRequest;
