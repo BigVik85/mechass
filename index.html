@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; script-src 'self'">
+  <title>MechAss</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <svg class="tool-symbols" width="0" height="0" aria-hidden="true">
+    <symbol id="icon-brush" viewBox="0 0 24 24"><path d="m8 13 9-9 3 3-9 9M8.5 13.5c-2-1-4 .2-4 2.2 0 1.6-.7 2.3-1.5 2.8 3.2.8 7.4-.2 6.9-3.1Z"/></symbol>
+    <symbol id="icon-eraser" viewBox="0 0 24 24"><path d="m3.3 14.3 9.9-10a2 2 0 0 1 2.8 0l4.7 4.7a2 2 0 0 1 0 2.8L13.5 19H8l-4.7-4.7Zm5.3-5.3 7 7M13.5 19H21"/></symbol>
+    <symbol id="icon-fill" viewBox="0 0 24 24"><path d="m4 10 5 5a2 2 0 0 0 2.8 0l5.2-5.2-7-7L4 9a1 1 0 0 0 0 1Zm-.3-.3H17M7 3l6 6m5 3c1.3 1.7 2.4 3 2.4 4.4a2.4 2.4 0 1 1-4.8 0c0-1.4 1.1-2.7 2.4-4.4Z"/></symbol>
+    <symbol id="icon-lasso" viewBox="0 0 24 24"><path d="M5 15c-5-3-2-10 5-11 5.2-.8 10.2.7 10.2 5s-4.5 7-10.4 7m-1.9-2.3c-3.7 0-3.7 4.9 0 4.9 2 0 2.3-1.3 2.3-2.1M7 19l2 2"/></symbol>
+    <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+    <symbol id="icon-paste" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h3v16H5V5h3m1 6h6m-6 4h6"/></symbol>
+    <symbol id="icon-undo" viewBox="0 0 24 24"><path d="m8 5-5 5 5 5M3 10h10a5 5 0 0 1 0 10h-3"/></symbol>
+    <symbol id="icon-ghost" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 14 0v7l-3-2-4 2-4-2-3 2v-7Zm4-1h.01M15 11h.01"/></symbol>
+    <symbol id="icon-reference" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3Zm-4-4v14M18 5v14"/></symbol>
+    <symbol id="icon-duplicate" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3m6-5v6m-3-3h6"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7Z" fill="currentColor"/></symbol>
+    <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor"/></symbol>
+    <symbol id="icon-act" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="#00ff00" stroke="none"/><path d="M12 8.5v7m-3.5-3.5h7" stroke="#103216"/></symbol>
+    <symbol id="icon-edit-act" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="3 2"/><path d="M9 9h6v6H9Z" fill="#00ff00" stroke="none"/></symbol>
+  </svg>
+  <header class="topbar">
+    <div class="brand"><i aria-hidden="true"></i>MechAss</div>
+    <div id="project-path" class="project" title="">No project open</div>
+    <button id="open-project">Open project…</button>
+    <button id="connect-project" hidden>Connect local game</button>
+    <button id="download-catalog" hidden>Download catalog</button>
+    <button id="export-folder">GIF folder…</button>
+    <button id="save" class="primary" disabled>Save changes</button>
+  </header>
+  <section id="no-project" class="empty-project" hidden>
+    <h1>Open a Mech Market Manager project</h1>
+    <button id="empty-open" class="primary">Choose project…</button>
+  </section>
+  <main id="workspace" class="workspace" hidden>
+    <aside class="catalog">
+      <section>
+        <label class="section-title" for="rig">Asset type</label>
+        <select id="rig">
+          <option value="heavy">Heavy mech</option><option value="light">Light mech</option>
+          <option value="enemy">Enemies</option><option value="tower">Tower</option><option value="building">Building</option>
+        </select>
+      </section>
+      <section>
+        <div class="section-heading"><label class="section-title" id="asset-label" for="template">Assembly</label><button id="new-template" title="Create an assembly from the current socket assignments">New</button></div>
+        <select id="template"></select>
+        <input id="template-name" type="text" aria-label="Assembly name" maxlength="100">
+        <label id="target-row" class="field" hidden><span id="target-label">Game asset</span><select id="target"></select></label>
+        <label class="check" id="enabled-row" title="MMM loads this asset when the game next starts"><input type="checkbox" id="enabled"> Use in game</label>
+      </section>
+      <section id="slot-section" class="slot-section">
+        <div class="section-title">Sockets</div>
+        <div id="sockets" class="sockets"></div>
+      </section>
+    </aside>
+    <section class="workbench" aria-label="Art workspace">
+      <div class="workhead">
+        <div><p id="context" class="context"></p><h1 id="current-heading">Artwork</h1></div>
+        <div class="tabs" aria-label="Editor mode">
+          <button id="preview-asset">Preview Asset</button><button id="pixels-tab" aria-pressed="true">Pixels</button><button id="assembly-tab" aria-pressed="false">Assembly</button>
+        </div>
+      </div>
+      <div id="no-part" class="empty-part" hidden>
+        <p id="empty-label">This socket is empty.</p><button id="create-empty" class="primary">Create part</button>
+      </div>
+      <section id="pixel-pane" class="pixel-pane" aria-label="Pixel editor">
+        <div class="editor-tools">
+          <select id="canvas-size" title="Double size doubles both canvas dimensions" aria-label="Canvas size"></select>
+          <button id="brush" class="tool-icon" aria-label="Brush" title="Brush" aria-pressed="true"><svg aria-hidden="true"><use href="#icon-brush"/></svg></button>
+          <button id="eraser" class="tool-icon" aria-label="Eraser" title="Eraser" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-eraser"/></svg></button>
+          <button id="fill" class="tool-icon" aria-label="Bucket fill" title="Bucket fill · Fill connected pixels of the same color" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-fill"/></svg></button>
+          <button id="lasso" class="tool-icon" aria-label="Lasso" title="Lasso · Draw around pixels to select them" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-lasso"/></svg></button>
+          <button id="copy-pixels" class="tool-icon" aria-label="Copy selection" title="Copy selection (⌘C)"><svg aria-hidden="true"><use href="#icon-copy"/></svg></button>
+          <button id="paste-pixels" class="tool-icon" aria-label="Paste pixels" title="Paste pixels (⌘V), then click to place them"><svg aria-hidden="true"><use href="#icon-paste"/></svg></button>
+          <button id="undo" class="tool-icon" aria-label="Undo" title="Undo"><svg aria-hidden="true"><use href="#icon-undo"/></svg></button>
+          <label class="tool-icon tool-switch ghost-toggle" title="Show the previous frame behind transparent pixels"><input type="checkbox" id="show-ghost" aria-label="Previous-frame ghost"><svg aria-hidden="true"><use href="#icon-ghost"/></svg></label>
+          <label class="tool-icon tool-switch reference-toggle" title="Show the reference animation"><input type="checkbox" id="show-reference" aria-label="Reference cycle"><svg aria-hidden="true"><use href="#icon-reference"/></svg></label>
+        </div>
+        <div class="canvas-row">
+          <div class="pad checker"><canvas id="canvas" tabindex="0" title="Shift-click artwork to pick its color or shift-click an ACT marker to edit it." aria-label="Interactive pixel canvas"></canvas></div>
+          <div id="reference" class="reference" hidden><span>Reference</span><canvas id="reference-canvas" aria-label="Animated reference"></canvas></div>
+        </div>
+        <div class="timeline">
+          <div id="frames" class="frames" aria-label="Animation frames"></div>
+          <button id="duplicate" class="tool-icon" aria-label="Duplicate frame" title="Duplicate frame"><svg aria-hidden="true"><use href="#icon-duplicate"/></svg></button>
+          <button id="remove" class="tool-icon" aria-label="Remove frame" title="Remove frame"><svg aria-hidden="true"><use href="#icon-trash"/></svg></button>
+          <button id="play" class="tool-icon" aria-label="Play animation" title="Play animation"><svg aria-hidden="true"><use id="play-icon" href="#icon-play"/></svg></button>
+        </div>
+        <div class="palette-heading"><span class="section-title">128-color palette</span><output id="ink"></output></div>
+        <div id="palette" class="palette" aria-label="Choose a palette color"></div>
+        <div class="marker-tools" aria-label="Action pixels">
+          <button id="action-brush" class="tool-icon" aria-label="ACT brush" title="ACT brush · Place an action marker" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-act"/></svg></button>
+          <button id="edit-action" class="tool-icon" aria-label="Edit ACT marker" title="Edit ACT · Select, drag, or edit a placed marker" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-edit-act"/></svg></button>
+          <output id="selected-action" class="selected-action" hidden></output>
+          <button id="remove-action" class="tool-icon" aria-label="Remove ACT marker" title="Remove ACT marker (Delete)" hidden><svg aria-hidden="true"><use href="#icon-trash"/></svg></button>
+          <select id="action-effect" aria-label="Action effect" title="Choose the brush effect or change the selected marker"></select>
+          <div id="smoke-tools" class="marker-tools" hidden>
+            <label class="marker-field">Smoke color <input id="smoke-color" type="color" value="#000000"></label>
+            <label class="marker-field">Opacity <input id="smoke-opacity" type="range" min="0" max="100" step="1" value="73"><output id="smoke-opacity-value">73%</output></label>
+          </div>
+          <div id="action-effect-tools" class="marker-tools" hidden>
+            <label class="marker-field">Color <input id="act-color" type="color" title="Tint of the light, sparks or flames"></label>
+            <label class="marker-field">Size <input id="act-size" type="range" min="1" max="64" step="1" title="World size in pixels"><output id="act-size-value"></output></label>
+            <label class="marker-field">Strength <input id="act-strength" type="range" min="0" max="100" step="1" title="Brightness or emission intensity"><output id="act-strength-value"></output></label>
+            <label id="act-threshold-row" class="marker-field">Below HP <input id="act-threshold" type="range" min="0" max="100" step="1" title="Emit only when current HP is strictly below this percentage"><output id="act-threshold-value"></output></label>
+          </div>
+        </div>
+        <div class="canvas-footer"><span id="timing"></span><button id="export" title="Export a transparent looping GIF enlarged 6×">Export GIF…</button></div>
+      </section>
+      <section id="assembly-pane" class="assembly-pane" hidden>
+        <canvas id="assembly" aria-label="Select a socket from the animated assembly"></canvas>
+      </section>
+    </section>
+    <aside id="inspector" class="inspector">
+      <section id="part-controls">
+        <div class="section-heading"><label class="section-title" id="part-label" for="part">Part</label><button id="new-part">New</button></div>
+        <select id="part"></select>
+        <label class="field" id="part-name-row"><span>Name</span><input id="part-name" type="text" maxlength="100"></label>
+      </section>
+      <div id="part-details">
+        <section id="stats">
+          <h2 id="stats-heading">Part stats</h2>
+          <div id="base-fields" class="fields"></div>
+          <label class="check" title="Use a separate set of stats for the elite variant"><input type="checkbox" id="elite"> Elite variant</label>
+          <div id="elite-fields" class="fields" hidden></div>
+        </section>
+        <section id="weapon" hidden>
+          <h2>Weapon effect</h2>
+          <label class="field"><span>Damage type</span><select id="damage-type"><option>Ballistic</option><option>Laser</option><option>Melee</option></select></label>
+          <label class="field"><span>Animation</span><select id="effect"></select></label>
+          <label id="color-row" class="field"><span>Effect color</span><input id="effect-color" type="color"></label>
+          <label id="strength-row" class="field"><span id="strength-name"></span><input id="strength" type="range"><output id="strength-value"></output></label>
+          <canvas id="effect-preview" width="270" height="78" aria-label="Weapon effect preview"></canvas>
+          <button id="fire" class="wide">Fire preview</button>
+        </section>
+      </div>
+    </aside>
+  </main>
+  <dialog id="asset-preview" aria-labelledby="asset-preview-title">
+    <div class="preview-head">
+      <h2 id="asset-preview-title">Asset preview</h2>
+      <form method="dialog"><button autofocus>Close</button></form>
+    </div>
+    <canvas id="asset-stage" width="640" height="360" aria-label="Animated asset preview with weapon and smoke effects"></canvas>
+    <div class="preview-controls">
+      <select id="preview-scope" aria-label="Preview asset scope">
+        <option value="part">Selected part</option><option value="assembly">Full assembly</option>
+      </select>
+      <label id="preview-hp-row" class="marker-field" hidden>Preview HP <input id="preview-hp" type="range" min="0" max="100" step="1" value="100" title="Simulate asset HP without changing the catalog"><output id="preview-hp-value">100%</output></label>
+      <label id="preview-anchors-row" class="check"><input id="preview-anchors" type="checkbox" checked> ACT pixels</label>
+      <label class="check"><input id="preview-auto" type="checkbox" checked> Auto-fire</label>
+      <button id="preview-fire">Fire</button>
+    </div>
+  </dialog>
+  <footer id="status" role="status">Opening catalog…</footer>
+</body>
+</html>
