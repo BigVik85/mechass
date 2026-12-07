@@ -1,5 +1,5 @@
-const localOrigin = "http://127.0.0.1:7317";
-export const isLocal = location.origin === localOrigin;
+const localOrigin = "http://localhost:7317";
+export const isLocal = [localOrigin, "http://127.0.0.1:7317"].includes(location.origin);
 let projectWindow, revision;
 let nextRequest = 0;
 const pending = new Map();
@@ -70,18 +70,33 @@ function chooseFile() {
 
 export function localCatalogRequest(action, payload) {
     return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        const saving = action === "save";
-        xhr.open(saving ? "PUT" : "GET", localOrigin + "/api/catalog");
-        xhr.responseType = "json";
-        xhr.timeout = 8000;
-        if (saving) xhr.setRequestHeader("Content-Type", "application/json");
-        xhr.onload = () => {
-            if (xhr.status === 200 && xhr.response) resolve(xhr.response);
-            else reject(new Error(xhr.response?.error || "The local connector returned an invalid response."));
-        };
-        xhr.onerror = xhr.ontimeout = () => reject(new Error("Could not reach the local MechAss connector."));
-        xhr.send(saving ? JSON.stringify(payload) : null);
+        const frame = Object.assign(document.createElement("iframe"), { name: "mechass-catalog-" + (++nextRequest), hidden: true });
+        function finish(event) {
+            if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== "mechass-local-result") return;
+            cleanup();
+            if (event.data.error) reject(new Error(event.data.error));
+            else resolve(event.data.result);
+        }
+        function cleanup() {
+            clearTimeout(timeout);
+            window.removeEventListener("message", finish);
+            frame.remove();
+        }
+        const timeout = setTimeout(() => {
+            cleanup();
+            reject(new Error("Could not reach the local MechAss connector."));
+        }, 8000);
+        window.addEventListener("message", finish);
+        if (action !== "save") frame.src = "./api/catalog-frame";
+        document.body.append(frame);
+        if (action !== "save") return;
+        const form = Object.assign(document.createElement("form"), {
+            method: "POST", action: "./api/catalog-frame", target: frame.name, hidden: true,
+        });
+        form.append(Object.assign(document.createElement("input"), { type: "hidden", name: "catalog", value: JSON.stringify(payload) }));
+        document.body.append(form);
+        form.submit();
+        form.remove();
     });
 }
 
